@@ -80,3 +80,67 @@ def test_html_fallback_currencies(text, price, currency):
 def test_html_fallback_ignores_price_without_currency():
     html = '<div class="product-description">Price: 42</div>'
     assert fp.html_fallback(BeautifulSoup(html, "html.parser"), "https://shop.example.com/x")[2] == []
+
+
+def offline_client(pages: dict[str, str] | None = None):
+    """An httpx client that serves the given URL -> HTML and fails everything else (no network)."""
+    import httpx
+
+    def handler(request):
+        html = (pages or {}).get(str(request.url))
+        return httpx.Response(200, text=html) if html else httpx.Response(404)
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+JS_SHELL = '<html lang="hr"><head><title>Shop</title><script src="/app.js"></script></head><body></body></html>'
+
+
+def test_javascript_shell_is_detected(tmp_path):
+    url = "https://shop.example.com/ski-helmet-123"
+    with offline_client({url: JS_SHELL}) as client, pytest.raises(fp.JavaScriptPage):
+        fp.fetch(tmp_path, url, client)
+    assert not (tmp_path / "products").exists()  # nothing half-written
+
+
+def make_saved_page(tmp_path, head_extra=""):
+    from PIL import Image
+    files = tmp_path / "Ski Helmet_files"
+    files.mkdir()
+    Image.new("RGB", (400, 300), "navy").save(files / "helmet 1.jpg")
+    page = tmp_path / "Ski Helmet.html"
+    page.write_text(f"""<html><head>{head_extra}</head><body><nav>Menu Sale</nav>
+      <main><h1>Ski Helmet Pro</h1><div class="product-gallery"><img src="./Ski%20Helmet_files/helmet%201.jpg"></div>
+      <p>The visor lets you wear prescription glasses. Price: 189,99 €</p></main>
+      <footer>Imprint</footer></body></html>""")
+    return page
+
+
+def test_saved_page_with_canonical_url(tmp_path):
+    page = make_saved_page(tmp_path, '<link rel="canonical" href="https://shop.example.com/ski-helmet-123">')
+    brand = tmp_path / "brand"
+    with offline_client() as client:
+        out = fp.fetch(brand, str(page), client)
+    assert out.name == "ski-helmet-123"
+    product = json.loads((out / "product.json").read_text())
+    assert product["url"] == "https://shop.example.com/ski-helmet-123"
+    assert product["fetched_from"] == "saved page Ski Helmet.html"
+    assert product["name"] == "Ski Helmet Pro"
+    assert product["offers"][0]["price"] == 189.99
+    assert (out / "img_1.jpg").exists() and product["images"][0]["file"] == "img_1.jpg"
+    facts = (out / "facts.md").read_text()
+    assert "The visor lets you wear prescription glasses." in facts
+    assert "Menu" not in facts and "Imprint" not in facts  # navigation and footer are not facts
+
+
+def test_saved_page_url_from_argument_or_error(tmp_path):
+    page = make_saved_page(tmp_path)
+    with offline_client() as client:
+        with pytest.raises(ValueError, match="no product URL"):
+            fp.fetch(tmp_path / "b", str(page), client)
+        out = fp.fetch(tmp_path / "b", f"{page}=https://shop.example.com/helmet-9", client)
+    assert out.name == "helmet-9"
+
+
+def test_chrome_saved_from_comment():
+    html = "<!-- saved from url=(0040)https://shop.example.com/p/jacket-77 -->\n<html></html>"
+    assert fp.saved_page_url(html, BeautifulSoup(html, "html.parser")) == "https://shop.example.com/p/jacket-77"

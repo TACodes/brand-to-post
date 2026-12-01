@@ -3,6 +3,12 @@
 
 Usage:
     python tools/fetch_product.py <brand_dir> <product_url> [<product_url> ...]
+    python tools/fetch_product.py <brand_dir> <saved_page.html>[=<product_url>] [...]
+
+A saved page is one the user saved from the browser with Ctrl+S → "Web Page, complete". Use it for shops
+whose pages are built by JavaScript (the live HTML is then an empty shell, and this tool says so). The
+product URL is read from the saved page (canonical link, og:url or the browser's "saved from" note);
+add "=<product_url>" if it can't be found. Images are taken from the page's "_files" folder.
 
 Writes, per product, to <brand_dir>/products/<slug>/:
     product.json   - name, url, fetched_at, short/long description, spec tables,
@@ -14,8 +20,9 @@ Writes, per product, to <brand_dir>/products/<slug>/:
 Works with any page exposing schema.org Product JSON-LD (Magento, Shopify, WooCommerce...).
 The `data-test` selectors for short/long descriptions are optional site-specific extras.
 Pages WITHOUT JSON-LD (e.g. small CMS shops) fall back to plain HTML: description from a common
-product-description container, packshots from the product gallery (or og:image), price from a
-"Price/Preis/Cijena: 9.99 €" label (€, $ or £). Everything is still verbatim page content.
+product-description container (or else the page's main text), packshots from the product gallery
+(or og:image), price from a "Price/Preis/Cijena: 9.99 €" label (€, $ or £). Everything is still verbatim
+page content.
 """
 from __future__ import annotations
 
@@ -25,7 +32,7 @@ import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
@@ -146,9 +153,20 @@ PRICE_RE = re.compile(r"(?:Cijena|Price|Preis)\s*:?\s*(?P<pre>[€$£])?\s*(?P<a
 CURRENCY = {"€": "EUR", "$": "USD", "£": "GBP"}
 
 
+NOISE_TAGS = ["script", "style", "noscript", "svg", "nav", "header", "footer", "form", "button", "iframe"]
+
+
+def page_text(soup: BeautifulSoup, limit: int = 6000) -> str:
+    """The page's main visible text (last-resort description), without menus, scripts and footers."""
+    root = BeautifulSoup(str(soup.select_one("main") or soup.body or soup), "html.parser")
+    for tag in root.find_all(NOISE_TAGS):
+        tag.decompose()
+    return re.sub(r"\s+", " ", root.get_text(" ", strip=True))[:limit]
+
+
 def html_fallback(soup: BeautifulSoup, url: str) -> tuple[str, list[str], list[dict]]:
     """Description, image URLs and offers for pages without schema.org Product data."""
-    desc = next((t for t in (text_of(soup, sel) for sel in DESC_SELECTORS) if t), "")
+    desc = next((t for t in (text_of(soup, sel) for sel in DESC_SELECTORS) if t), "") or page_text(soup)
     images: list[str] = []
     for sel in GALLERY_SELECTORS:
         for img in soup.select(sel):
@@ -187,22 +205,75 @@ def save_image(data: bytes, dest: Path) -> None:
     im.save(dest, quality=90, optimize=True, progressive=True)
 
 
-def fetch(brand_dir: Path, url: str, client: httpx.Client) -> Path:
+class JavaScriptPage(Exception):
+    """The live HTML has no product content: the shop builds the page in the browser."""
+
+
+SAVED_FROM_RE = re.compile(r"<!--\s*saved from url=\(\d+\)(\S+?)\s*-->", re.IGNORECASE)
+
+
+def saved_page_url(html: str, soup: BeautifulSoup) -> str | None:
+    """The product URL of a page saved from a browser: canonical link, og:url, or Chrome's "saved from" note."""
+    link = soup.find("link", rel="canonical")
+    og = soup.find("meta", property="og:url")
+    m = SAVED_FROM_RE.search(html[:2000])
+    for cand in (link and link.get("href"), og and og.get("content"), m and m.group(1)):
+        if cand and cand.startswith("http"):
+            return cand
+    return None
+
+
+def has_product_content(soup: BeautifulSoup, ld: dict) -> bool:
+    return bool(ld or text_of(soup, "h1") or any(text_of(soup, sel) for sel in DESC_SELECTORS))
+
+
+def parse_source(arg: str) -> tuple[Path | None, str | None]:
+    """'<url>' -> (None, url);  '<file.html>[=<url>]' -> (path, url or None)."""
+    if arg.startswith(("http://", "https://")):
+        return None, arg
+    path, _, url = arg.partition("=")
+    return Path(path), url or None
+
+
+def load_image(src: str, page_url: str, saved: Path | None, client: httpx.Client) -> tuple[bytes, str]:
+    """Image bytes + a source label: from the saved page's _files folder when possible, else from the web."""
+    if saved is not None and not src.startswith(("http://", "https://", "//")):
+        local = (saved.parent / unquote(src.split("?")[0])).resolve()
+        return local.read_bytes(), f"{saved.name}: {src}"
+    full = urljoin(page_url, src)
+    r = client.get(full)
+    r.raise_for_status()
+    return r.content, full
+
+
+def fetch(brand_dir: Path, source: str, client: httpx.Client) -> Path:
+    saved, url = parse_source(source)
+    if saved is not None:
+        html = saved.read_text(encoding="utf-8", errors="replace")
+        soup = BeautifulSoup(html, "html.parser")
+        url = url or saved_page_url(html, soup)
+        if not url:
+            raise ValueError(f"{saved}: no product URL found in the saved page; run it as {saved}=<product_url>")
+    else:
+        r = client.get(url)
+        r.raise_for_status()
+        soup = BeautifulSoup(r.text, "html.parser")
+
+    ld = find_product_ld(soup)
+    if saved is None and not has_product_content(soup, ld):
+        raise JavaScriptPage(url)
     parsed = urlparse(url)
     slug = Path(parsed.path).stem or parsed.netloc.replace(".", "-")  # site root -> domain name
     out = brand_dir / "products" / slug
     out.mkdir(parents=True, exist_ok=True)
-
-    r = client.get(url)
-    r.raise_for_status()
-    soup = BeautifulSoup(r.text, "html.parser")
-    ld = find_product_ld(soup)
-    fb_desc, fb_images, fb_offers = ("", [], []) if ld else html_fallback(soup, url)
+    # saved pages keep their image paths relative, so they are read from the local "_files" folder
+    fb_desc, fb_images, fb_offers = ("", [], []) if ld else html_fallback(soup, "" if saved else url)
 
     offer_list = ld_offers(ld) if ld else fb_offers
     product = {
         "url": url,
         "fetched_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "fetched_from": f"saved page {saved.name}" if saved is not None else "live page",
         "name": ld.get("name") or text_of(soup, "h1"),
         "brand": ld_brand(ld),
         "category": ld.get("category"),
@@ -224,18 +295,17 @@ def fetch(brand_dir: Path, url: str, client: httpx.Client) -> Path:
         "images": [],
     }
 
-    for i, img_url in enumerate((ld_images(ld) or fb_images)[:6], 1):
-        img_url = urljoin(url, img_url)
+    for i, img_src in enumerate((ld_images(ld) or fb_images)[:6], 1):
         dest = out / f"img_{i}.jpg"
+        label = img_src
         if not dest.exists():
             try:
-                ir = client.get(img_url)
-                ir.raise_for_status()
-                save_image(ir.content, dest)
+                data, label = load_image(img_src, url, saved, client)
+                save_image(data, dest)
             except (httpx.HTTPError, UnidentifiedImageError, OSError) as e:
-                print(f"[skip] image {img_url}: {e}")
+                print(f"[skip] image {img_src}: {e}")
                 continue
-        product["images"].append({"file": dest.name, "source": img_url})
+        product["images"].append({"file": dest.name, "source": label})
 
     (out / "product.json").write_text(json.dumps(product, ensure_ascii=False, indent=2))
     (out / "facts.md").write_text(to_markdown(product))
@@ -248,7 +318,7 @@ def to_markdown(p: dict) -> str:
         f"# {p['name']}",
         "",
         f"- Source: {p['url']}",
-        f"- Fetched: {p['fetched_at']}",
+        f"- Fetched: {p['fetched_at']} ({p.get('fetched_from', 'live page')})",
         f"- Category: {p['category']}",
         "",
         "## Short description (verbatim from shop)",
@@ -272,9 +342,21 @@ def main() -> None:
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     brand_dir = Path(sys.argv[1])
+    failed = False
     with httpx.Client(headers={"User-Agent": UA}, follow_redirects=True, timeout=30) as client:
-        for url in sys.argv[2:]:
-            fetch(brand_dir, url, client)
+        for source in sys.argv[2:]:
+            try:
+                fetch(brand_dir, source, client)
+            except JavaScriptPage as e:
+                failed = True
+                print(f"[js] {e}: the page has no product content in its HTML (the shop builds it with "
+                      "JavaScript). Open it in a browser, wait until it has loaded, save it with Ctrl+S → "
+                      "'Web Page, complete', then run:\n"
+                      f"     fetch_product.py {brand_dir} <saved_page.html>={e}")
+            except (ValueError, OSError, httpx.HTTPError) as e:
+                failed = True
+                print(f"[error] {source}: {e}")
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":

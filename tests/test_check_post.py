@@ -138,3 +138,28 @@ def test_missing_caption_file_and_heading(demo_root, post_dir):
     cap.unlink()
     ok, out = run(demo_root, post_dir)
     assert not ok and "FILE  caption.md is missing" in out
+
+
+def test_amount_backed_by_a_fact_is_accepted_in_caption(demo_root, post_dir):
+    facts_path = demo_root / "runs" / "demo" / "02_facts.json"
+    facts = json.loads(facts_path.read_text())
+    facts.append({"id": "w-delivery", "product": "widget-pro", "quote": "Free delivery on orders over 50 EUR."})
+    facts_path.write_text(json.dumps(facts))
+    cap = post_dir / "caption.md"
+    original = cap.read_text()
+    cap.write_text(original.replace("#demo", "Free delivery over 50 EUR. #demo"))
+    ok, out = run(demo_root, post_dir)
+    assert ok, out
+    cap.write_text(original.replace("#demo", "Free delivery over 40 EUR. #demo"))
+    ok, out = run(demo_root, post_dir)
+    assert not ok and "PRICE '40 EUR' is not a current offer price" in out
+
+
+def test_fact_amount_on_a_slide_still_needs_allow_prices(demo_root, post_dir):
+    facts_path = demo_root / "runs" / "demo" / "02_facts.json"
+    facts = json.loads(facts_path.read_text())
+    facts.append({"id": "w-delivery", "product": "widget-pro", "quote": "Free delivery on orders over 50 EUR."})
+    facts_path.write_text(json.dumps(facts))
+    edit_spec(post_dir, lambda s: s["slides"][2].update(body="Free delivery over 50 EUR."))
+    ok, out = run(demo_root, post_dir)
+    assert not ok and "PRICE slide 3: price on an image" in out

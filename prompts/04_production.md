@@ -26,6 +26,13 @@
    `"seconds_per_slide"` for reels, `"products": [slugs]` for products named in text but not shown,
    `"allow_prices": true` (see below). Copy rules:
    - Headlines ≤ 6 words, body ≤ 35 words per slide, one idea per slide.
+   - Labels, kickers, chips and timeline steps must mean something to a follower on their own. Write a short
+     benefit or plain phrase ("Naočale ispod vizira", "Ugodno i na suncu"), not a bare spec-sheet noun
+     ("Ventilacija", "Veličina", "Material") that says nothing by itself.
+   - Use `timeline` only for a real sequence (weeks, steps of a routine). Independent product features are
+     not steps; show them as separate slides or a checklist.
+   - A headline may not claim more than its fact. If the shop says "won't get too hot", don't write
+     "no overheating"; shorten the fact's own words instead.
    - Reels (9:16) are read in 2–4 seconds per frame: use cover / stat / hero / cta layouts, ≤ 5 frames,
      one short statement per frame. Avoid checklist layouts in reels, because they look empty and small in 9:16.
    - Product warnings (facts whose id ends in `-warning` in `02_facts.json`) go into the caption **in full**,
@@ -39,6 +46,8 @@
      posting. Add a price only if the brief asks for it (`"allow_prices": true` in spec.json); it must then
      match `02_facts.json`, and the caption must give the date the price applies to.
 2. Render: `.venv/bin/python tools/render.py brands/<brand> runs/<brand>/04_posts/post_N`
+   If the renderer reports that the brand font can't draw a character (e.g. "→" or an emoji), rewrite that
+   text without it; the character would otherwise appear as an empty box.
    For a reel (`"size": "9:16"`) also run `.venv/bin/python tools/make_reel.py runs/<brand>/04_posts/post_N`.
    It writes `reel.mp4`, and the renderer adds `cover_4x5.png` for the profile grid.
 3. Write `caption.md`:

@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import unicodedata
 from functools import cache
 from pathlib import Path
 
@@ -56,6 +57,40 @@ def font(role: str, size: int) -> ImageFont.FreeTypeFont:
             vals.append(axes.get(key, size if key == "opsz" else 400))
         f.set_variation_by_axes(vals)
     return f
+
+
+# ---------------------------------------------------------------- missing glyphs
+MISSING: dict[str, set[str]] = {}  # font name -> characters it can't draw (filled while a slide renders)
+_SKIP_CATEGORIES = {"Zs", "Cc", "Cf", "Mn"}  # spaces, controls, format chars, combining marks
+
+
+@cache
+def _glyph_bitmap(f: ImageFont.FreeTypeFont, ch: str) -> bytes:
+    im = Image.new("L", (f.size * 2, f.size * 2))
+    ImageDraw.Draw(im).text((f.size // 2, f.size // 2), ch, font=f, fill=255)
+    return im.tobytes()
+
+
+def note_missing_glyphs(text: str, f: ImageFont.FreeTypeFont) -> None:
+    """Record characters the font has no glyph for (they would render as an empty box or nothing)."""
+    notdef = _glyph_bitmap(f, "\U0010fffd")  # a private-use code point no brand font defines
+    for ch in set(text):
+        if unicodedata.category(ch) not in _SKIP_CATEGORIES and _glyph_bitmap(f, ch) == notdef:
+            MISSING.setdefault(" ".join(f.getname()), set()).add(ch)
+
+
+def checked_draw(canvas: Image.Image) -> ImageDraw.ImageDraw:
+    """An ImageDraw whose text() also records missing glyphs."""
+    draw = ImageDraw.Draw(canvas)
+    plain_text = draw.text
+
+    def text(xy, txt, *args, **kwargs):
+        if kwargs.get("font") is not None and isinstance(txt, str):
+            note_missing_glyphs(txt, kwargs["font"])
+        return plain_text(xy, txt, *args, **kwargs)
+
+    draw.text = text
+    return draw
 
 
 NBSP = "\u00a0"  # non-breaking space
@@ -262,12 +297,14 @@ def l_info(canvas, draw, s):
     bg = s.get("bg", "light")
     dark = bg in DARK
     fg = C("white") if dark else C("ink")
+    text_w = W - 2 * M  # width available to body text and note
     if s.get("big"):  # oversized background numeral, echoing the brand's big-number graphics
-        size = 560  # shrink wide strings ("1–2", "4+") so the numeral stays in the right half, clear of the body text
+        size = 560  # shrink wide strings ("1–2", "4+") so the numeral stays in the right half
         while size > 200 and draw.textlength(s["big"], font=font("display", size)) > W * 0.42:
             size -= 20
         f = font("display", size)
         draw.text((W - 50, H - BOT - 360), s["big"], font=f, fill=big_colour(bg, dark), anchor="rs")
+        text_w = int(W - 50 - draw.textlength(s["big"], font=f) - 40 - M)  # keep text clear of the numeral
     y = TOP + 210
     if s.get("label"):
         _, y = kicker(draw, (M, y), s["label"].upper(), "display_medium", 34, C("white"), C("accent"), pad=(24, 8),
@@ -275,7 +312,7 @@ def l_info(canvas, draw, s):
         y += 36
     y = text_block(draw, (M, y), s["title"], "display", 92, fg, W - 2 * M, max_h=320, upper=True, leading=1.05)
     y += 28
-    body_w = int(W * 0.58) if s.get("product") else W - 2 * M
+    body_w = min(int(W * 0.58), text_w) if s.get("product") else text_w
     bottom_reserved = 360 if s.get("timeline") else 200
     y = text_block(draw, (M, y), s.get("body", ""), "body", 44, fg, body_w, max_h=H - y - bottom_reserved,
                    leading=1.38)
@@ -284,9 +321,9 @@ def l_info(canvas, draw, s):
         draw.rectangle((M, y, M + 8, y + 10), fill=C("accent"))
         ny = text_block(draw, (M + 30, y), s["note"], "body_bold", 32, fg, body_w - 30, leading=1.32)
         draw.rectangle((M, y - 4, M + 8, ny), fill=C("accent"))
-    if s.get("product"):
-        paste_product(canvas, s["product"], (int(W * 0.62), int(H * 0.50), W - 50, H - BOT - 110),
-                      halo=s.get("halo", False))
+    if s.get("product"):  # with a timeline, the product sits higher and ends above it
+        top, bottom = (int(H * 0.42), H - BOT - 340) if s.get("timeline") else (int(H * 0.50), H - BOT - 110)
+        paste_product(canvas, s["product"], (int(W * 0.62), top, W - 50, bottom), halo=s.get("halo", False))
     if s.get("logo_big"):  # the brand's own logo, unchanged, as the slide's image (e.g. a founder portrait)
         lw = W - 2 * M - 80
         lg = Image.open(logo_path(dark))
@@ -514,7 +551,8 @@ def render_slide(s: dict, i: int, total: int, size: tuple[int, int], margins: tu
     if layout not in LAYOUTS:
         raise SpecError(f"slide {i}: unknown layout {layout!r}; use one of {', '.join(LAYOUTS)}")
     canvas = Image.new("RGBA", (W, H))
-    draw = ImageDraw.Draw(canvas)
+    draw = checked_draw(canvas)
+    MISSING.clear()
     bg = s.setdefault("bg", DEFAULT_BG[layout])
     bg_fill(canvas, draw, bg)
     try:
@@ -524,6 +562,11 @@ def render_slide(s: dict, i: int, total: int, size: tuple[int, int], margins: tu
     except SpecError as e:
         raise SpecError(f"slide {i} ({layout}): {e}") from None
     chrome(canvas, draw, s, i, total, bg in DARK)
+    if MISSING:
+        found = "; ".join(f"{name}: " + " ".join(f"'{c}' (U+{ord(c):04X})" for c in sorted(chars))
+                          for name, chars in sorted(MISSING.items()))
+        raise SpecError(f"slide {i} ({layout}): the brand font can't draw {found}. Rewrite the text without "
+                        "these characters (they would render as empty boxes).")
     return canvas.convert("RGB")
 
 

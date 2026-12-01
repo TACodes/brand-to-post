@@ -107,3 +107,44 @@ def test_missing_font_role_is_not_reported_as_a_slide_field(demo_root, post_dir)
     render.load_brand(demo_root / "brands" / "demo")
     with pytest.raises(ValueError, match="no font for role 'display'"):
         render.render_post(post_dir)
+
+
+def test_missing_glyph_is_an_error(demo_root, post_dir):
+    edit_spec(post_dir, lambda s: s.update(slides=[{"layout": "cover", "title": "Ski season \U0001F3BF"}]))
+    render.load_brand(demo_root / "brands" / "demo")
+    with pytest.raises(render.SpecError, match="U\\+1F3BF"):
+        render.render_post(post_dir)
+
+
+def test_info_product_stays_above_timeline(demo_root, post_dir, monkeypatch):
+    boxes = []
+    real = render.paste_product
+
+    def spy(canvas, ref, box, **kw):
+        boxes.append(box)
+        return real(canvas, ref, box, **kw)
+    monkeypatch.setattr(render, "paste_product", spy)
+    edit_spec(post_dir, lambda s: s.update(slides=[{"layout": "info", "title": "Fit", "body": "Text",
+                                                     "product": "widget-pro/cutout_1",
+                                                     "timeline": {"steps": ["A", "B", "C"], "active": 2}}]))
+    render.load_brand(demo_root / "brands" / "demo")
+    render.render_post(post_dir)
+    timeline_top = 1350 - 300 - 22  # timeline y minus the active dot radius
+    assert boxes and boxes[0][3] < timeline_top
+
+
+def test_info_body_text_stays_clear_of_big_numeral(demo_root, post_dir, monkeypatch):
+    widths = {}
+    real = render.text_block
+    def spy(draw, xy, text, role, size, fill, max_w, **kw):
+        widths[text] = (xy[0], max_w)
+        return real(draw, xy, text, role, size, fill, max_w, **kw)
+    monkeypatch.setattr(render, "text_block", spy)
+    body = "A long body sentence that would normally run across the whole width of the slide and into the numeral."
+    edit_spec(post_dir, lambda s: s.update(slides=[{"layout": "info", "title": "Step", "body": body, "big": "2"}]))
+    render.load_brand(demo_root / "brands" / "demo")
+    render.render_post(post_dir)
+    numeral_left = 1080 - 50 - render.ImageDraw.Draw(render.Image.new("L", (1, 1))).textlength(
+        "2", font=render.font("display", 560))
+    x, max_w = widths[body]
+    assert x + max_w < numeral_left

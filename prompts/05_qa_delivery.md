@@ -29,6 +29,9 @@ Look at every slide at full size and check:
   - anglicisms where the post language has a natural word (e.g. "swipe", "softgel", "bench")
   - promises in the future tense ("we will tell you", not "we tell you")
   - correct diacritics and one consistent form of address (formal or informal "you")
+  - labels, kickers, chips and timeline steps that are bare technical nouns ("Ventilacija") and mean
+    nothing to a follower on their own: rewrite them as short benefits
+  - headlines that claim more than their fact ("no overheating" for "won't get too hot")
   If the brief names a human reviewer, ask them for a language check before delivery.
 - The post achieves its goal: does the first slide stop the scroll, and is the CTA clear?
 

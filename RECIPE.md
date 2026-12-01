@@ -44,7 +44,7 @@ Detailed instructions per phase: `prompts/01_brief.md` … `prompts/05_qa_delive
 prompt for a phase right before running it.
 
 ## Tools (deterministic helpers, Python in `.venv`)
-- `tools/fetch_product.py <brand_dir> <url>...` – schema.org JSON-LD + page text → `product.json`, `facts.md`, official images
+- `tools/fetch_product.py <brand_dir> <url | saved_page.html[=url]>...` – schema.org JSON-LD + page text → `product.json`, `facts.md`, official images; reports `[js]` for JavaScript-built shops, which then need a page saved from the browser
 - `tools/cutout.py <img>...` – AI background removal (rembg IS-Net), product pixels untouched
 - `tools/render.py <brand_dir> <post_dir>...` – JSON slide spec → 1080×1350 PNG slides (1080×1920 for reels)
 - `tools/make_reel.py <post_dir>` – rendered 9:16 slides → MP4 reel (H.264, silent track)

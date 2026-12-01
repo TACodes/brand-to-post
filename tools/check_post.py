@@ -7,8 +7,9 @@ Usage:
 Checks
   NUM   every number in slide text + caption appears in the referenced products' facts.md
         or in runs/<brand>/02_facts.json (formatting-insensitive)
-  PRICE every amount in €, $ or £ (or EUR/USD/GBP) equals a current offer price;
-        no prices on slides unless allow_prices: true
+  PRICE every amount in €, $ or £ (or EUR/USD/GBP) equals a current offer price or an amount quoted
+        in one of the post's facts (e.g. "free delivery over 60 EUR"); no amounts on slides unless
+        allow_prices: true
   WORD  forbidden claim words (medical/guarantee language) are absent
   SRC   slides that state numbers carry a "source" line
   WARN  product warnings from 02_facts.json appear in full in the caption
@@ -181,11 +182,16 @@ def check_post(post_dir: Path, brand_dir: Path, facts: list[dict], lang: dict, d
             if CURRENCY_RE.search(json.dumps(s, ensure_ascii=False)):
                 issues.append(f"PRICE slide {i}: price on an image (prices change after posting; "
                               "set allow_prices: true in spec.json only if the brief asks for it)")
+    def amount(m: re.Match) -> str:
+        return f"{float((m.group(1) or m.group(2)).replace(',', '.')):.2f}"
+
+    # amounts the shop states in a fact of this post (thresholds, fees) are sourced, like offer prices
+    fact_amounts = {amount(m) for f in facts if f.get("product") in slugs for m in PRICE_RE.finditer(f["quote"])}
     all_text = body + " " + json.dumps(spec, ensure_ascii=False)
     for m in PRICE_RE.finditer(all_text):
-        amt = m.group(1) or m.group(2)
-        if f"{float(amt.replace(',', '.')):.2f}" not in prices:
-            issues.append(f"PRICE '{m.group(0).strip()}' is not a current offer price {sorted(prices)}")
+        if amount(m) not in prices | fact_amounts:
+            issues.append(f"PRICE '{m.group(0).strip()}' is not a current offer price {sorted(prices)} "
+                          "or an amount in this post's facts")
 
     # WARN: product warnings (facts whose id ends in "-warning") must appear in full in the caption
     cap_words = words(body)

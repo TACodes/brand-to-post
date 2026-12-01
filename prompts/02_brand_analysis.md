@@ -6,6 +6,13 @@
 ## A. Product facts (deterministic)
 1. For every product URL in the brief:
    `.venv/bin/python tools/fetch_product.py brands/<brand> <url> ...`
+   If it reports `[js]`, the shop builds its pages with JavaScript and the live HTML has no product data.
+   Ask the user to open each such page in their browser, wait until it has fully loaded (open collapsed
+   description/spec sections), save it with **Ctrl+S → "Web Page, complete"** into
+   `brands/<brand>/inputs/pages/`, then run
+   `.venv/bin/python tools/fetch_product.py brands/<brand> "brands/<brand>/inputs/pages/<file>.html=<url>"`.
+   Don't transcribe facts from screenshots unless the user explicitly accepts that the facts can then no
+   longer be verified word for word; if they do, say so in `02_brand_analysis.md` and `05_qa.md`.
 2. Read each `brands/<brand>/products/<slug>/facts.md`. Extract the atomic facts you might use in a
    post into `02_facts.json`. Copy each fact as close to the source wording as possible:
 

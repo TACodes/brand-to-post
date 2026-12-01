@@ -79,12 +79,12 @@ All tools run with `.venv/bin/python tools/<tool>.py`. Run a tool without argume
 
 | Tool | What it does |
 |---|---|
-| `fetch_product.py <brand_dir> <url>...` | Product page → `product.json`, `facts.md` (verbatim text, offers, tables) and official images. Reads schema.org JSON-LD, with a plain-HTML fallback. |
+| `fetch_product.py <brand_dir> <url \| saved.html[=url]>...` | Product page → `product.json`, `facts.md` (verbatim text, offers, tables) and official images. Reads schema.org JSON-LD, with a plain-HTML fallback. For shops built with JavaScript it reports `[js]`; save the page in the browser (Ctrl+S → "Web Page, complete") and pass the `.html` file instead. |
 | `cutout.py <img>...` | Removes the background from packshots (rembg, IS-Net). Only adds an alpha mask. |
-| `render.py <brand_dir> <post_dir>...` | `spec.json` → 1080×1350 slides (1080×1920 + 4:5 cover for reels). Layouts: cover, info, stat, checklist, grid24, tree8, hero, cta. |
+| `render.py <brand_dir> <post_dir>...` | `spec.json` → 1080×1350 slides (1080×1920 + 4:5 cover for reels). Layouts: cover, info, stat, checklist, grid24, tree8, hero, cta. Stops with an error if the brand font can't draw a character in the text. |
 | `make_reel.py <post_dir>` | 9:16 slides → MP4 (H.264, 30 fps, slow push-in, crossfades, silent audio track). |
 | `verify_facts.py <brand>` | Every quote in `02_facts.json` must appear verbatim in its source; stamps the source URL and fetch time. |
-| `check_post.py <brand> <post_dir>...` | Numbers, prices, forbidden claims, source lines, product warnings, caption length, hashtags, weekday/date consistency. |
+| `check_post.py <brand> <post_dir>...` | Numbers, prices (and fact-backed amounts like delivery thresholds), forbidden claims, source lines, product warnings, caption length, hashtags, weekday/date consistency. |
 | `contact_sheet.py <out.jpg> <img>...` | Tiles many images into one sheet for a quick visual review. |
 
 To re-render a finished run without the agent (and without internet) and re-run all checks:
@@ -135,7 +135,8 @@ common changes (language packs, layouts, shop parsers).
 - **Language packs:** `check_post.py` ships forbidden-word and weekday lists for English and
   Croatian. Other languages fall back to English until you add an entry to `LANGUAGES`.
 - **Shops:** `fetch_product.py` works best with pages that publish schema.org Product data. Others
-  use a plain-HTML fallback, which may need a site-specific selector.
+  use a plain-HTML fallback, which may need a site-specific selector. Shops built with JavaScript (common
+  for large retailers) need the user to save each product page from the browser.
 
 ## Brand material and trademarks
 This repository contains no brand assets. When you run the recipe, it downloads logos, product
