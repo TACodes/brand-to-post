@@ -44,7 +44,10 @@ fi
   || echo "[warn] cairosvg needs the system Cairo library (only used to convert a NEW brand's SVG logo): sudo apt install libcairo2  /  brew install cairo"
 
 echo
-echo "Done. Next, start your agent in this folder and send:"
+echo "Done. See it work offline first (fictional demo brand, ~1 min):"
+echo "  .venv/bin/python examples/demo/make_demo.py && ./reproduce.sh demo"
+echo
+echo "Run the full recipe: start your agent in this folder and send:"
 echo "  Read RECIPE.md and run the recipe for brand <brand>"
 echo "e.g. with Claude Code:  claude \"Read RECIPE.md and run the recipe for brand <brand>\""
 echo "Re-render a finished run without the agent:  ./reproduce.sh <brand>"

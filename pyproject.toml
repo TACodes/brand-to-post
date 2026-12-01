@@ -15,3 +15,6 @@ select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint.per-file-ignores]
+"examples/**" = ["E501"]  # demo captions and shop text are prose; line breaks would change the post text

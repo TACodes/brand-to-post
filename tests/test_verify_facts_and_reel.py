@@ -45,3 +45,24 @@ def test_make_reel_without_slides_fails(tmp_path):
     (tmp_path / "spec.json").write_text("{}")
     r = subprocess.run([sys.executable, str(TOOLS / "make_reel.py"), str(tmp_path)], capture_output=True, text=True)
     assert r.returncode != 0 and "No slide_*.png" in r.stderr
+
+
+def test_offline_demo_builds_and_passes_all_checks(tmp_path):
+    """examples/demo/make_demo.py must always produce a demo that passes verify_facts and check_post."""
+    import shutil
+
+    import check_post
+    from conftest import REPO
+
+    sys.path.insert(0, str(REPO / "examples" / "demo"))
+    import make_demo
+
+    shutil.copytree(REPO / "brands" / "_template", tmp_path / "brands" / "_template")
+    make_demo.build(tmp_path)
+    assert verify_facts.verify("demo", root=tmp_path) == 0
+    render.load_brand(tmp_path / "brands" / "demo")
+    posts = sorted((tmp_path / "runs" / "demo" / "04_posts").iterdir())
+    for p in posts:
+        render.render_post(p)
+    ok, lines = check_post.check("demo", posts, root=tmp_path)
+    assert ok, "\n".join(lines)

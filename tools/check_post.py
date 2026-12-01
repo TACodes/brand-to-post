@@ -7,7 +7,8 @@ Usage:
 Checks
   NUM   every number in slide text + caption appears in the referenced products' facts.md
         or in runs/<brand>/02_facts.json (formatting-insensitive)
-  PRICE every "€" amount equals a current offer price; no prices on slides unless allow_prices: true
+  PRICE every amount in €, $ or £ (or EUR/USD/GBP) equals a current offer price;
+        no prices on slides unless allow_prices: true
   WORD  forbidden claim words (medical/guarantee language) are absent
   SRC   slides that state numbers carry a "source" line
   WARN  product warnings from 02_facts.json appear in full in the caption
@@ -30,6 +31,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 TEXT_FIELDS = ["kicker", "title", "subtitle", "label", "stat", "body", "note", "footer", "price", "button"]
 NUM_RE = re.compile(r"\d+(?:[.,]\d+)?")
+_AMOUNT = r"\d+(?:[.,]\d{1,2})?"
+# "19,95 €", "19.95 EUR", "€19.95", "$5", "£ 9.99"
+PRICE_RE = re.compile(rf"(?:[€$£]\s?({_AMOUNT})|({_AMOUNT})\s?(?:[€$£]|\b(?:EUR|USD|GBP)\b))")
+CURRENCY_RE = re.compile(r"[€$£]|\b(?:EUR|USD|GBP)\b")
 CAPTION_HEADING = "## Caption"
 ALT_HEADING = "## Alt text"
 
@@ -68,6 +73,7 @@ def norm_num(s: str) -> str:
 
 def numbers(text: str) -> set[str]:
     text = re.sub(r"#\w+", " ", text)  # ignore hashtags
+    text = re.sub(r"\d\ufe0f?\u20e3", " ", text)  # ignore keycap emoji list markers (1️⃣ 2️⃣ 3️⃣)
     return {norm_num(n) for n in NUM_RE.findall(text)}
 
 
@@ -172,13 +178,14 @@ def check_post(post_dir: Path, brand_dir: Path, facts: list[dict], lang: dict, d
 
     if not spec.get("allow_prices"):
         for i, s in enumerate(spec["slides"], 1):
-            if "€" in json.dumps(s, ensure_ascii=False):
+            if CURRENCY_RE.search(json.dumps(s, ensure_ascii=False)):
                 issues.append(f"PRICE slide {i}: price on an image (prices change after posting; "
                               "set allow_prices: true in spec.json only if the brief asks for it)")
     all_text = body + " " + json.dumps(spec, ensure_ascii=False)
-    for amt in re.findall(r"(\d+(?:[.,]\d{2}))\s*€", all_text):
+    for m in PRICE_RE.finditer(all_text):
+        amt = m.group(1) or m.group(2)
         if f"{float(amt.replace(',', '.')):.2f}" not in prices:
-            issues.append(f"PRICE {amt} € is not a current offer price {sorted(prices)}")
+            issues.append(f"PRICE '{m.group(0).strip()}' is not a current offer price {sorted(prices)}")
 
     # WARN: product warnings (facts whose id ends in "-warning") must appear in full in the caption
     cap_words = words(body)

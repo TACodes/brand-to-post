@@ -30,8 +30,8 @@
    packaging. Get the web font from the CSS. If the font is proprietary, pick the closest open
    (OFL) font and mark it as an ASSUMPTION.
 3. Write or update `brands/<brand>/brand_kit.json` (colours, fonts, logo paths, handle, sources). Keep every
-   colour key from `brands/_template/brand_kit.json`: the renderer uses them as roles (e.g. `orange` is
-   the accent colour even if the brand's accent is blue).
+   colour key from `brands/_template/brand_kit.json`: the renderer uses them as roles (`accent` = the
+   main brand colour, `ink` = text, `festive*` = seasonal palette, …).
 
 ## C. Instagram analysis (vision)
 1. Make one contact sheet of all screenshots:

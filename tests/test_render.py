@@ -43,6 +43,16 @@ def test_protect_keeps_numbers_with_units(text, expected):
     assert render.protect(text) == expected
 
 
+@pytest.mark.parametrize("text,expected", [
+    ("from a single 100 g tin", "FROM A SINGLE 100 g TIN"),
+    ("5 ml or 2.5 mg", "5 ml OR 2.5 mg"),
+    ("3–4 minutes at 95 °C", "3–4 MINUTES AT 95 °C"),
+    ("gold standard", "GOLD STANDARD"),
+])
+def test_uppercase_titles_keep_units(text, expected):
+    assert render.upper_keep_units(text) == expected
+
+
 def test_all_layouts_render_feed_size(demo_root, post_dir):
     edit_spec(post_dir, lambda s: s.update(slides=ALL_LAYOUTS))
     render.load_brand(demo_root / "brands" / "demo")

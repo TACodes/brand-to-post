@@ -18,6 +18,10 @@ review. Small deterministic Python tools do everything that has to be exact:
 - **People make the key decisions.** There are two required checkpoints: confirming the brief and
   approving the content plan.
 
+![Example slides from the offline demo brand](docs/example.jpg)
+*Slides from the offline demo: a fictional tea brand (made-up logo, drawn product, example.com
+"shop"), rendered by `render.py`. Try it yourself below.*
+
 ## Requirements
 - Linux or macOS (on Windows, use WSL)
 - Python 3.11+
@@ -26,13 +30,21 @@ review. Small deterministic Python tools do everything that has to be exact:
 
 ## Setup
 ```bash
-git clone git@github.com:<your-username>/brand-to-post.git && cd brand-to-post
+git clone https://github.com/TACodes/brand-to-post.git && cd brand-to-post
 ./setup.sh
 ```
 `setup.sh` creates an isolated `.venv` with all dependencies; nothing is installed system-wide.
 If it reports that `venv` is missing (common on Ubuntu/Debian), run `sudo apt install python3-venv`
 or install [uv](https://docs.astral.sh/uv/), then run `./setup.sh` again. The first background
 removal downloads the segmentation model once (about 180 MB).
+
+## Try it in one minute (offline, no agent)
+```bash
+.venv/bin/python examples/demo/make_demo.py   # creates the fictional brand "Lumen Tea Co."
+./reproduce.sh demo                           # verifies facts, renders 13 slides + a reel, runs all checks
+```
+The result is in `runs/demo/04_posts/post_1–3/` (`slide_*.png`, `caption.md`, `reel.mp4`).
+Open `examples/demo/make_demo.py` to see the inputs an agent produces: the fact base, slide specs and captions.
 
 ## Run the recipe
 Start your agent in the repo folder and send:
@@ -83,6 +95,7 @@ To re-render a finished run without the agent (and without internet) and re-run 
 ## Configuration
 - `brands/<brand>/brand_kit.json`: colours, fonts, logo, style options, and the source of each decision.
   See [`brands/_template/`](brands/_template/README.md).
+- `brands/<brand>/brand_kit.json` → `colors`: colour *roles* (`accent`, `ink`, `muted`, `light`, `festive`, …).
 - `tools/check_post.py` → `LANGUAGES`: forbidden claim words and weekday names per post language
   (`en` and `hr` included). The brief's `language` selects the list.
 - `tools/cutout.py` → `MODEL` (default `isnet-general-use`).
@@ -95,6 +108,8 @@ prompts/                          instructions per phase
 tools/                            deterministic Python helpers
 brands/_template/                 starting point for a new brand (other brands/* are git-ignored)
 runs/, deliverables/              created per brand while running (git-ignored)
+examples/demo/                    offline demo: fictional brand generator + its OFL font
+docs/                             images for this README
 tests/                            pytest suite with a synthetic brand (no network, no third-party assets)
 setup.sh, reproduce.sh            environment setup; offline re-render + checks
 ```
@@ -105,7 +120,22 @@ setup.sh, reproduce.sh            environment setup; offline re-render + checks
 .venv/bin/ruff check .
 .venv/bin/python -m pytest
 ```
-CI runs the same commands on every push and pull request.
+CI runs the same commands on every push to `main` and on every pull request.
+
+Contributions are welcome: open an issue or a pull request. Keep `ruff check .` and `pytest` green,
+add a test for new tool behaviour, and never commit brand material (logos, packshots, screenshots).
+
+## Limitations
+- **Agents:** developed and tested with Claude Code. Other agents can follow the recipe, but the copy
+  (especially in languages other than English) and the visual review may be weaker.
+- **Instagram input is manual:** Instagram doesn't serve posts to logged-out scripts, so a person
+  takes the screenshots.
+- **Layouts:** 8 built-in layouts with a bold, upper-case look. Other styles need new layout
+  functions in `render.py`.
+- **Language packs:** `check_post.py` ships forbidden-word and weekday lists for English and
+  Croatian. Other languages fall back to English until you add an entry to `LANGUAGES`.
+- **Shops:** `fetch_product.py` works best with pages that publish schema.org Product data. Others
+  use a plain-HTML fallback, which may need a site-specific selector.
 
 ## Brand material and trademarks
 This repository contains no brand assets. When you run the recipe, it downloads logos, product
@@ -116,5 +146,5 @@ from, and don't publish the generated posts on the brand's behalf without its ap
 accident.
 
 ## License
-[MIT](LICENSE). The test font in `tests/fixtures/fonts/` (Inter) is licensed under the
-[SIL Open Font License](tests/fixtures/fonts/OFL.txt).
+[MIT](LICENSE). The demo and test font in `examples/demo/fonts/` (Inter) is licensed under the
+[SIL Open Font License](examples/demo/fonts/OFL.txt).

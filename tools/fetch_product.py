@@ -15,7 +15,7 @@ Works with any page exposing schema.org Product JSON-LD (Magento, Shopify, WooCo
 The `data-test` selectors for short/long descriptions are optional site-specific extras.
 Pages WITHOUT JSON-LD (e.g. small CMS shops) fall back to plain HTML: description from a common
 product-description container, packshots from the product gallery (or og:image), price from a
-"Cijena/Price/Preis: 9.99 €" label. Everything is still verbatim page content.
+"Price/Preis/Cijena: 9.99 €" label (€, $ or £). Everything is still verbatim page content.
 """
 from __future__ import annotations
 
@@ -141,7 +141,9 @@ DESC_SELECTORS = [".product-description", "#description", "[itemprop='descriptio
                   ".product-info", ".product-details", ".content-inner", "main article", "article"]
 GALLERY_SELECTORS = [".product-image-wrapper img", ".product-gallery img", ".woocommerce-product-gallery img",
                      "[itemprop='image']"]
-PRICE_RE = re.compile(r"(?:Cijena|Price|Preis)\s*:?\s*(\d+(?:[.,]\d{1,2})?)\s*(?:€|EUR)", re.IGNORECASE)
+PRICE_RE = re.compile(r"(?:Cijena|Price|Preis)\s*:?\s*(?P<pre>[€$£])?\s*(?P<amount>\d+(?:[.,]\d{1,2})?)\s*"
+                      r"(?P<post>€|\$|£|EUR|USD|GBP)?", re.IGNORECASE)
+CURRENCY = {"€": "EUR", "$": "USD", "£": "GBP"}
 
 
 def html_fallback(soup: BeautifulSoup, url: str) -> tuple[str, list[str], list[dict]]:
@@ -162,9 +164,10 @@ def html_fallback(soup: BeautifulSoup, url: str) -> tuple[str, list[str], list[d
         images.append(urljoin(url, og["content"]))
     offers = []
     m = PRICE_RE.search(desc) or PRICE_RE.search(soup.get_text(" "))
-    if m:
-        offers.append({"name": None, "price": float(m.group(1).replace(",", ".")), "priceCurrency": "EUR",
-                       "availability": ""})
+    if m and (m["pre"] or m["post"]):  # a bare number after "Price" is too ambiguous to trust
+        cur = (m["pre"] or m["post"]).upper()
+        offers.append({"name": None, "price": float(m["amount"].replace(",", ".")),
+                       "priceCurrency": CURRENCY.get(cur, cur), "availability": ""})
     return desc, images, offers
 
 

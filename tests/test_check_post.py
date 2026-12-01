@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import check_post
+import pytest
 from conftest import edit_spec
 
 
@@ -13,6 +14,10 @@ def run(demo_root, post_dir):
 
 def test_numbers_are_formatting_insensitive():
     assert check_post.numbers("3,5 g and 03 and #tag2026") == {"3.5", "3"}
+
+
+def test_keycap_emoji_are_not_numbers():
+    assert check_post.numbers("1\ufe0f\u20e3 Measure 2\u20e3 Heat 25 g") == {"25"}
 
 
 def test_date_issues_croatian():
@@ -55,7 +60,22 @@ def test_wrong_price_fails(demo_root, post_dir):
         s["slides"][2]["price"] = "9,95 €"
     edit_spec(post_dir, f)
     ok, out = run(demo_root, post_dir)
-    assert not ok and "PRICE 9,95 € is not a current offer price ['19.95']" in out
+    assert not ok and "PRICE '9,95 €' is not a current offer price ['19.95']" in out
+
+
+@pytest.mark.parametrize("price,ok", [("$19.95", True), ("19.95 USD", True), ("£ 9.99", False), ("€5", False)])
+def test_prices_in_other_currencies(demo_root, post_dir, price, ok):
+    def f(s):
+        s["allow_prices"] = True
+        s["slides"][2]["price"] = price
+    edit_spec(post_dir, f)
+    assert run(demo_root, post_dir)[0] is ok
+
+
+def test_dollar_price_on_slide_needs_allow_prices(demo_root, post_dir):
+    edit_spec(post_dir, lambda s: s["slides"][2].update(price="$19.95"))
+    ok, out = run(demo_root, post_dir)
+    assert not ok and "PRICE slide 3: price on an image" in out
 
 
 def test_forbidden_word_fails(demo_root, post_dir):

@@ -6,19 +6,19 @@
   "website": "https://example.com",
   "language": "en",
   "colors": {
-    "_comment": "Names are ROLES used by tools/render.py, not literal colours: 'orange' = main accent, 'orange_dark' = darker accent, 'ink' = text/dark background, 'grey' = muted text, 'light' = light background, 'line' = dividers/tracks, 'white' = text on dark. 'xmas_*' = festive palette for the grid24/tree8 layouts. You may add more names and use them as slide 'bg' values.",
-    "orange": "#ff5a1f",
-    "orange_dark": "#c43e0c",
+    "_comment": "Keep every role: 'accent' = main brand colour, 'accent_dark' = darker accent, 'ink' = text and dark backgrounds, 'muted' = secondary text, 'light' = light background, 'line' = dividers and progress tracks, 'white' = text on dark backgrounds. 'festive*' = seasonal palette for the grid24/tree8 layouts. You may add more names and use them as a slide's 'bg'.",
+    "accent": "#ff5a1f",
+    "accent_dark": "#c43e0c",
     "ink": "#1b1b1b",
-    "grey": "#8a8a8a",
+    "muted": "#8a8a8a",
     "light": "#f3f3f3",
     "line": "#e6e6e6",
     "white": "#ffffff",
-    "xmas_green": "#1f4d2f",
-    "xmas_gold": "#d9b26f",
-    "xmas_pink": "#f6b8c2"
+    "festive": "#1f4d2f",
+    "festive_gold": "#d9b26f",
+    "festive_pink": "#f6b8c2"
   },
-  "dark_backgrounds": ["orange", "ink", "orange_dark", "xmas_green"],
+  "dark_backgrounds": ["accent", "ink", "accent_dark", "festive"],
   "fonts": {
     "_comment": "Paths are relative to the brand folder. Use OFL/open fonts and keep their licence file next to them. 'axes' sets variable-font axes (wght, opsz, or an axis name such as Width).",
     "display": {"file": "assets/fonts/Display-Variable.ttf", "axes": {"wght": 900}},

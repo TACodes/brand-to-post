@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 REPO = Path(__file__).resolve().parent.parent
 TOOLS = REPO / "tools"
-FONT = Path(__file__).parent / "fixtures" / "fonts" / "Inter-Variable.ttf"
+FONT = REPO / "examples" / "demo" / "fonts" / "Inter-Variable.ttf"  # OFL font shared with the offline demo
 sys.path.insert(0, str(TOOLS))
 
 FACTS_MD = """# Widget Pro

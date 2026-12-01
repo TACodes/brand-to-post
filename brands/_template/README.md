@@ -30,6 +30,6 @@ brands/<brand>/
 - **Fonts.** Use the brand's font only if its licence allows it. Otherwise use the closest open
   (OFL) font, keep its licence file in `assets/fonts/`, and mark the choice as an ASSUMPTION in
   `brand_kit.json` → `sources.fonts`.
-- **Colour names are roles.** `tools/render.py` uses the keys in `colors` as roles: `orange` is the
-  main accent even if the brand's accent is blue. Keep every key from the template. You can add more
-  and use them as a slide's `bg`.
+- **Colour names are roles.** `tools/render.py` uses the keys in `colors` as roles (`accent`, `ink`,
+  `muted`, `light`, …). Keep every key from the template and fill in the brand's colours. You can add
+  more names and use them as a slide's `bg`.

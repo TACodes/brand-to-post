@@ -13,6 +13,8 @@ Brand-kit options (all optional; the defaults give a bold sans, upper-case, pill
   style.big_numeral "grey" (default) | "tint";  slide option "logo_big" (info) shows the logo large
   style.title_case "upper" (default) | "as_written";  style.kicker "pill" (default) | "spaced";
   dark_backgrounds [colour names that get white text]
+Colour roles (keys of brand_kit "colors"): accent, accent_dark, ink, muted, light, line, white,
+  festive, festive_gold, festive_pink (the last three are used by the grid24/tree8 layouts)
 Output: <post_dir>/slide_01.png ... (1080x1350, 4:5 feed format)
 """
 from __future__ import annotations
@@ -61,6 +63,18 @@ NBSP = "\u00a0"  # non-breaking space
 UNITS = r"(kg|g|mg|mcg|µg|ml|l|kcal|min|%|IU|€|\$|£|s|caps\.|pcs\.|tj\.|kaps\.|kapsula)"
 
 
+UNIT_AFTER_NUMBER = re.compile(rf"(\d[\d.,]*[\s{NBSP}]?){UNITS}(?=\W|$)")
+
+
+def upper_keep_units(text: str) -> str:
+    """Upper-case a headline but keep units after numbers as written (100 g, not 100 G; 5 ml, not 5 ML)."""
+    out, last = [], 0
+    for m in UNIT_AFTER_NUMBER.finditer(text):
+        out += [text[last:m.start(2)].upper(), m.group(2)]
+        last = m.end(2)
+    return "".join(out) + text[last:].upper()
+
+
 def protect(text: str) -> str:
     """Keep number ranges and number+unit pairs on one line (Croatian typographic convention)."""
     text = re.sub(r"(\d)\s([–-])\s(\d)", rf"\1{NBSP}\2{NBSP}\3", text)
@@ -90,7 +104,7 @@ def text_block(draw, xy, text, role, size, fill, max_w, max_h=None, min_size=Non
     if not text:
         return xy[1]
     if upper and BRAND.get("style", {}).get("title_case", "upper") == "upper":
-        text = text.upper()
+        text = upper_keep_units(text)
     min_size = min_size or int(size * 0.6)
     while True:
         f = font(role, size)
@@ -202,14 +216,14 @@ def chrome(canvas, draw, s, idx, total, dark_bg):
 
 def bg_fill(canvas, draw, name):
     draw.rectangle((0, 0, W, H), fill=C(name))
-    if name == "orange":  # subtle diagonal band, echoing the packaging swoosh
+    if name == "accent":  # subtle diagonal light band for depth
         band = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         bd = ImageDraw.Draw(band)
         bd.polygon([(0, H * 0.78), (W, H * 0.55), (W, H * 0.66), (0, H * 0.89)], fill=(255, 255, 255, 22))
         canvas.alpha_composite(band)
 
 
-DARK = {"orange", "ink", "orange_dark", "xmas_green"}
+DARK = {"accent", "ink", "accent_dark", "festive"}
 
 
 def big_colour(bg: str, dark: bool):
@@ -224,13 +238,13 @@ def big_colour(bg: str, dark: bool):
 
 # ---------------------------------------------------------------- layouts
 def l_cover(canvas, draw, s):
-    bg = s.get("bg", "orange")
+    bg = s.get("bg", "accent")
     dark = bg in DARK
     fg = C("white") if dark else C("ink")
     y = TOP + 200
     if s.get("kicker"):
         _, y = kicker(draw, (M, y), s["kicker"].upper(), "body_bold", 26,
-                      C("orange") if dark else C("white"), C("white") if dark else C("orange"), dark=dark)
+                      C("accent") if dark else C("white"), C("white") if dark else C("accent"), dark=dark)
         y += 30
     y = text_block(draw, (M, y), s["title"], "display", 128, fg, W - 2 * M, max_h=480, upper=True, leading=1.02)
     y += 18
@@ -240,7 +254,7 @@ def l_cover(canvas, draw, s):
         paste_product(canvas, s["product"], (int(W * 0.34), max(y + 10, int(H * 0.45)), W - 30, H - BOT - 90),
                       halo=s.get("halo", False))
     if s.get("swipe"):
-        pill(draw, (M, H - BOT - 170), s["swipe"], "body_bold", 28, C("orange") if dark else C("white"),
+        pill(draw, (M, H - BOT - 170), s["swipe"], "body_bold", 28, C("accent") if dark else C("white"),
              C("white") if dark else C("ink"), pad=(26, 14))
 
 
@@ -256,7 +270,7 @@ def l_info(canvas, draw, s):
         draw.text((W - 50, H - BOT - 360), s["big"], font=f, fill=big_colour(bg, dark), anchor="rs")
     y = TOP + 210
     if s.get("label"):
-        _, y = kicker(draw, (M, y), s["label"].upper(), "display_medium", 34, C("white"), C("orange"), pad=(24, 8),
+        _, y = kicker(draw, (M, y), s["label"].upper(), "display_medium", 34, C("white"), C("accent"), pad=(24, 8),
                       dark=dark)
         y += 36
     y = text_block(draw, (M, y), s["title"], "display", 92, fg, W - 2 * M, max_h=320, upper=True, leading=1.05)
@@ -267,9 +281,9 @@ def l_info(canvas, draw, s):
                    leading=1.38)
     if s.get("note"):
         y += 30
-        draw.rectangle((M, y, M + 8, y + 10), fill=C("orange"))
+        draw.rectangle((M, y, M + 8, y + 10), fill=C("accent"))
         ny = text_block(draw, (M + 30, y), s["note"], "body_bold", 32, fg, body_w - 30, leading=1.32)
-        draw.rectangle((M, y - 4, M + 8, ny), fill=C("orange"))
+        draw.rectangle((M, y - 4, M + 8, ny), fill=C("accent"))
     if s.get("product"):
         paste_product(canvas, s["product"], (int(W * 0.62), int(H * 0.50), W - 50, H - BOT - 110),
                       halo=s.get("halo", False))
@@ -288,15 +302,15 @@ def timeline(draw, tl, y, dark):
     n = len(steps)
     draw.rounded_rectangle((x0, y, x1, y + 14), radius=7, fill=C("line") if not dark else "#3a3a3a")
     seg = (x1 - x0) / n
-    draw.rounded_rectangle((x0, y, x0 + seg * (active + 1), y + 14), radius=7, fill=C("orange"))
+    draw.rounded_rectangle((x0, y, x0 + seg * (active + 1), y + 14), radius=7, fill=C("accent"))
     f = font("body_bold", 28)
     for i, st in enumerate(steps):
         cx = x0 + seg * i + seg / 2
         r = 22 if i == active else 14
-        col = C("orange") if i <= active else (C("line") if not dark else "#3a3a3a")
+        col = C("accent") if i <= active else (C("line") if not dark else "#3a3a3a")
         draw.ellipse((cx - r, y + 7 - r, cx + r, y + 7 + r), fill=col,
                      outline=C("white") if i == active else None, width=5)
-        tc = (C("ink") if not dark else C("white")) if i == active else C("grey")
+        tc = (C("ink") if not dark else C("white")) if i == active else C("muted")
         draw.text((cx, y + 50), st, font=f, fill=tc, anchor="ma")
 
 
@@ -304,11 +318,11 @@ def l_stat(canvas, draw, s):
     bg = s.get("bg", "ink")
     dark = bg in DARK
     fg = C("white") if dark else C("ink")
-    acc = C("orange") if bg != "orange" else C("white")
+    acc = C("accent") if bg != "accent" else C("white")
     y = TOP + 210
     if s.get("label"):
         _, y = kicker(draw, (M, y), s["label"].upper(), "display_medium", 34, C("white"),
-                      C("orange") if bg != "orange" else C("ink"), pad=(24, 8), dark=dark)
+                      C("accent") if bg != "accent" else C("ink"), pad=(24, 8), dark=dark)
         y += 40
     y = text_block(draw, (M, y), s["stat"], "display", s.get("stat_size", 250), acc, W - 2 * M, max_h=360, leading=1.0)
     y += 10
@@ -330,7 +344,7 @@ def l_checklist(canvas, draw, s):
     y += 50
     text_w = int(W * 0.56) if s.get("product") else W - 2 * M - 80
     for item in s["items"]:
-        draw.ellipse((M, y + 2, M + 56, y + 58), fill=C("orange"))
+        draw.ellipse((M, y + 2, M + 56, y + 58), fill=C("accent"))
         # check mark
         draw.line([(M + 15, y + 31), (M + 25, y + 42), (M + 42, y + 18)], fill=C("white"), width=7, joint="curve")
         head, _, rest = item.partition("|")
@@ -346,12 +360,12 @@ def l_checklist(canvas, draw, s):
 
 def l_grid24(canvas, draw, s):
     """Advent-door grid: 24 numbered tiles; 'highlight' numbers get the accent colour."""
-    bg = s.get("bg", "xmas_green")
+    bg = s.get("bg", "festive")
     dark = bg in DARK
     fg = C("white") if dark else C("ink")
     y = TOP + 190
     if s.get("kicker"):
-        _, y = kicker(draw, (M, y), s["kicker"].upper(), "body_bold", 26, C("xmas_green"), C("xmas_gold"), dark=dark)
+        _, y = kicker(draw, (M, y), s["kicker"].upper(), "body_bold", 26, C("festive"), C("festive_gold"), dark=dark)
         y += 26
     y = text_block(draw, (M, y), s["title"], "display", 104, fg, W - 2 * M, max_h=250, upper=True, leading=1.02)
     y += 12
@@ -361,7 +375,7 @@ def l_grid24(canvas, draw, s):
     cols, rows, gap = 6, 4, 14
     grid_w = W - 2 * M
     tile = (grid_w - gap * (cols - 1)) // cols
-    palette = [C("orange"), C("xmas_pink"), C("white"), C("xmas_gold")]
+    palette = [C("accent"), C("festive_pink"), C("white"), C("festive_gold")]
     hi = set(s.get("highlight", []))
     f = font("display", 56)
     for n in range(24):
@@ -372,23 +386,23 @@ def l_grid24(canvas, draw, s):
             col = "#2c6a42"
         draw.rounded_rectangle((x0, y0, x0 + tile, y0 + tile), radius=18, fill=col)
         num = str(n + 1)
-        tc = C("xmas_green") if col in (C("white"), C("xmas_pink"), C("xmas_gold")) else C("white")
+        tc = C("festive") if col in (C("white"), C("festive_pink"), C("festive_gold")) else C("white")
         draw.text((x0 + tile / 2, y0 + tile / 2 + 4), num, font=f, fill=tc, anchor="mm")
     gy = y + rows * (tile + gap)
     if s.get("product"):
         paste_product(canvas, s["product"], (W - M - 300, gy - 40, W - M + 20, H - BOT - 70), halo=s.get("halo", False))
     if s.get("footer"):
-        pill(draw, (M, gy + 26), s["footer"], "body_bold", 40, C("xmas_green"), C("xmas_gold"), pad=(34, 18))
+        pill(draw, (M, gy + 26), s["footer"], "body_bold", 40, C("festive"), C("festive_gold"), pad=(34, 18))
 
 
 def l_tree8(canvas, draw, s):
     """8 tiles stacked 1-2-2-3 into a Christmas-tree shape (e.g. 8 flavours); s["items"] = 8 short names."""
-    bg = s.get("bg", "xmas_green")
+    bg = s.get("bg", "festive")
     dark = bg in DARK
     fg = C("white") if dark else C("ink")
     y = TOP + 190
     if s.get("kicker"):
-        _, y = kicker(draw, (M, y), s["kicker"].upper(), "body_bold", 26, C("xmas_green"), C("xmas_gold"), dark=dark)
+        _, y = kicker(draw, (M, y), s["kicker"].upper(), "body_bold", 26, C("festive"), C("festive_gold"), dark=dark)
         y += 26
     y = text_block(draw, (M, y), s["title"], "display", 92, fg, W - 2 * M, max_h=230, upper=True, leading=1.04)
     y += 8
@@ -396,13 +410,13 @@ def l_tree8(canvas, draw, s):
         y = text_block(draw, (M, y), s["subtitle"], "body", 32, fg, W - 2 * M, max_h=120, leading=1.3)
     rows, gap, th = [1, 2, 2, 3], 16, 104
     tw = (W - 2 * M - 2 * gap) // 3
-    palette = [C(c) for c in s.get("palette", [])] or [C("orange"), C("xmas_pink"), C("white"), C("xmas_gold")]
+    palette = [C(c) for c in s.get("palette", [])] or [C("accent"), C("festive_pink"), C("white"), C("festive_gold")]
     star_y = y + 34
     sx, r1, r2 = W // 2, 30, 12  # five-pointed star on top
     import math
     pts = [(sx + (r1 if k % 2 == 0 else r2) * math.sin(k * math.pi / 5),
             star_y - (r1 if k % 2 == 0 else r2) * math.cos(k * math.pi / 5)) for k in range(10)]
-    draw.polygon(pts, fill=C("xmas_gold"))
+    draw.polygon(pts, fill=C("festive_gold"))
     ty = star_y + 44
     items, n = s["items"], 0
     if len(items) != 8:
@@ -413,7 +427,7 @@ def l_tree8(canvas, draw, s):
         for _ in range(cnt):
             col = palette[(n + ri) % len(palette)]
             draw.rounded_rectangle((x, ty, x + tw, ty + th), radius=20, fill=col)
-            light_tile = col in (C("white"), C("xmas_pink"), C("xmas_gold"), C("light"))
+            light_tile = col in (C("white"), C("festive_pink"), C("festive_gold"), C("light"))
             tc = C(bg) if light_tile else C("white")
             size = 34
             tile_words = items[n].split()
@@ -429,11 +443,11 @@ def l_tree8(canvas, draw, s):
             x += tw + gap
             n += 1
         ty += th + gap
-    draw.rounded_rectangle((W // 2 - 34, ty, W // 2 + 34, ty + 46), radius=8, fill=C("xmas_gold"))  # trunk
+    draw.rounded_rectangle((W // 2 - 34, ty, W // 2 + 34, ty + 46), radius=8, fill=C("festive_gold"))  # trunk
     if s.get("footer"):
         f = font("body_bold", 38)
         fw = draw.textlength(s["footer"], font=f) + 68
-        pill(draw, (int((W - fw) / 2), ty + 74), s["footer"], "body_bold", 38, C(bg), C("xmas_pink"), pad=(34, 16))
+        pill(draw, (int((W - fw) / 2), ty + 74), s["footer"], "body_bold", 38, C(bg), C("festive_pink"), pad=(34, 16))
 
 
 def l_hero(canvas, draw, s):
@@ -442,7 +456,7 @@ def l_hero(canvas, draw, s):
     fg = C("white") if dark else C("ink")
     y = TOP + 190
     if s.get("kicker"):
-        _, y = kicker(draw, (M, y), s["kicker"].upper(), "body_bold", 26, C("white"), C("orange"), dark=dark)
+        _, y = kicker(draw, (M, y), s["kicker"].upper(), "body_bold", 26, C("white"), C("accent"), dark=dark)
         y += 26
     y = text_block(draw, (M, y), s["title"], "display", 112, fg, W - 2 * M, max_h=270, upper=True, leading=1.02)
     if s.get("subtitle"):
@@ -462,7 +476,7 @@ def l_hero(canvas, draw, s):
 
 
 def l_cta(canvas, draw, s):
-    bg = s.get("bg", "orange")
+    bg = s.get("bg", "accent")
     dark = bg in DARK
     fg = C("white") if dark else C("ink")
     y = TOP + 210
@@ -479,14 +493,14 @@ def l_cta(canvas, draw, s):
         top = max(title_bottom + 30, int(H * 0.40))
         paste_product(canvas, s["product"], (M + col_w + 30, top, W - 40, H - BOT - 110), halo=s.get("halo", False))
     if s.get("button"):
-        pill(draw, (M, H - BOT - 230), s["button"], "body_bold", 34, C("orange") if dark else C("white"),
-             C("white") if dark else C("orange"), pad=(34, 18))
+        pill(draw, (M, H - BOT - 230), s["button"], "body_bold", 34, C("accent") if dark else C("white"),
+             C("white") if dark else C("accent"), pad=(34, 18))
 
 
 LAYOUTS = {"cover": l_cover, "info": l_info, "stat": l_stat, "checklist": l_checklist,
            "grid24": l_grid24, "tree8": l_tree8, "hero": l_hero, "cta": l_cta}
-DEFAULT_BG = {"cover": "orange", "info": "light", "stat": "ink", "checklist": "white",
-              "grid24": "xmas_green", "tree8": "xmas_green", "hero": "light", "cta": "orange"}
+DEFAULT_BG = {"cover": "accent", "info": "light", "stat": "ink", "checklist": "white",
+              "grid24": "festive", "tree8": "festive", "hero": "light", "cta": "accent"}
 
 
 class SpecError(ValueError):

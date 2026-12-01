@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 import fetch_product as fp
+import pytest
 from bs4 import BeautifulSoup
 
 
@@ -65,3 +66,17 @@ def test_to_markdown_lists_offers_and_images():
     assert "## Short description (verbatim from shop)\nshort" in md
     assert "- 1 kg: 9.5 EUR (InStock)" in md
     assert "a | b" in md and "- img_1.jpg <- https://x/1.jpg" in md
+
+
+@pytest.mark.parametrize("text,price,currency", [
+    ("Price: $12.50", 12.5, "USD"), ("Preis: 9,99 EUR", 9.99, "EUR"), ("Price £7", 7.0, "GBP"),
+])
+def test_html_fallback_currencies(text, price, currency):
+    html = f'<div class="product-description">Nice. {text}</div>'
+    _, _, offers = fp.html_fallback(BeautifulSoup(html, "html.parser"), "https://shop.example.com/x")
+    assert (offers[0]["price"], offers[0]["priceCurrency"]) == (price, currency)
+
+
+def test_html_fallback_ignores_price_without_currency():
+    html = '<div class="product-description">Price: 42</div>'
+    assert fp.html_fallback(BeautifulSoup(html, "html.parser"), "https://shop.example.com/x")[2] == []
