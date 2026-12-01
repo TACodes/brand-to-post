@@ -122,8 +122,8 @@ setup.sh, reproduce.sh            environment setup; offline re-render + checks
 ```
 CI runs the same commands on every push to `main` and on every pull request.
 
-Contributions are welcome: open an issue or a pull request. Keep `ruff check .` and `pytest` green,
-add a test for new tool behaviour, and never commit brand material (logos, packshots, screenshots).
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the ground rules and the most
+common changes (language packs, layouts, shop parsers).
 
 ## Limitations
 - **Agents:** developed and tested with Claude Code. Other agents can follow the recipe, but the copy

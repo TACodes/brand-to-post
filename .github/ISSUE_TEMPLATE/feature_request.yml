@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a new layout, language pack, tool or recipe improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: For example, "posts for brands that write in German can't be checked for forbidden claims".
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What do you propose?
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Ground rules
+      options:
+        - label: The proposal keeps the tools deterministic and never generates packaging or logos.
+          required: true
