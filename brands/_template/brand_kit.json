@@ -1,0 +1,44 @@
+{
+  "_comment": "Copy brands/_template to brands/<brand> and fill this in (phase 2 does it for you). Keys starting with _ are ignored. See brands/_template/README.md.",
+  "brand": "Acme Example",
+  "instagram": "https://www.instagram.com/<handle>/",
+  "handle": "@<handle>",
+  "website": "https://example.com",
+  "language": "en",
+  "colors": {
+    "_comment": "Names are ROLES used by tools/render.py, not literal colours: 'orange' = main accent, 'orange_dark' = darker accent, 'ink' = text/dark background, 'grey' = muted text, 'light' = light background, 'line' = dividers/tracks, 'white' = text on dark. 'xmas_*' = festive palette for the grid24/tree8 layouts. You may add more names and use them as slide 'bg' values.",
+    "orange": "#ff5a1f",
+    "orange_dark": "#c43e0c",
+    "ink": "#1b1b1b",
+    "grey": "#8a8a8a",
+    "light": "#f3f3f3",
+    "line": "#e6e6e6",
+    "white": "#ffffff",
+    "xmas_green": "#1f4d2f",
+    "xmas_gold": "#d9b26f",
+    "xmas_pink": "#f6b8c2"
+  },
+  "dark_backgrounds": ["orange", "ink", "orange_dark", "xmas_green"],
+  "fonts": {
+    "_comment": "Paths are relative to the brand folder. Use OFL/open fonts and keep their licence file next to them. 'axes' sets variable-font axes (wght, opsz, or an axis name such as Width).",
+    "display": {"file": "assets/fonts/Display-Variable.ttf", "axes": {"wght": 900}},
+    "display_medium": {"file": "assets/fonts/Display-Variable.ttf", "axes": {"wght": 700}},
+    "body": {"file": "assets/fonts/Body-Variable.ttf", "axes": {"wght": 400}},
+    "body_bold": {"file": "assets/fonts/Body-Variable.ttf", "axes": {"wght": 700}}
+  },
+  "logo": {
+    "on_light": "assets/logo_on_light.png",
+    "on_dark": "assets/logo_on_dark.png"
+  },
+  "style": {
+    "_comment": "All optional. big_numeral: grey | tint. title_case: upper | as_written. kicker: pill | spaced.",
+    "big_numeral": "grey",
+    "title_case": "upper",
+    "kicker": "pill"
+  },
+  "sources": {
+    "colors": "<where each colour comes from, e.g. most frequent hex values in the site CSS, fetched YYYY-MM-DD>",
+    "fonts": "<site font, or the closest OFL font marked ASSUMPTION>",
+    "logo": "<URL of the official logo file>"
+  }
+}

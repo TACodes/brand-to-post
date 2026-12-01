@@ -1,0 +1,18 @@
+# Python / tooling
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+
+# Local work
+scratch/
+*.zip
+.DS_Store
+
+# Brand data and outputs stay local: they contain third-party logos, product photos and screenshots
+brands/*
+!brands/_template/
+runs/
+deliverables/
