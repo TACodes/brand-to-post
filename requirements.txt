@@ -1,7 +1,7 @@
 beautifulsoup4==4.15.0
 CairoSVG==2.9.1
-httpx==0.28.1
-imageio-ffmpeg==0.8.1
+httpx==0.29.0
+imageio-ffmpeg==0.8.2
 onnxruntime==1.32.0
 pillow==13.0.0
 rembg==2.0.88
