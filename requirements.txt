@@ -4,4 +4,4 @@ httpx==0.29.0
 imageio-ffmpeg==0.8.2
 onnxruntime==1.32.0
 pillow==13.0.0
-rembg==2.0.88
+rembg==2.0.89
